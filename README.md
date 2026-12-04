@@ -22,3 +22,9 @@ java -jar target/lumiere-vr-cinema-1.0.0.jar
 mvn test-compile
 java -ea -cp "target/test-classes;target/lumiere-vr-cinema-1.0.0.jar" com.lumiere.LumiereTests
 ```
+
+## Android APK (`android/`)
+
+An Android Java port (OpenGL ES 3.0, `MediaExtractor`/`MediaCodec` hardware 4K decode, `AudioTrack` 12-channel IMAX spatial audio, Gyroscope head tracking, and Side-by-Side Stereo VR mode) is located in `android/`.
+
+- **GitHub Releases / Actions**: Every push to `main` automatically builds `lumiere-vr-cinema-android.apk` via `.github/workflows/build-apk.yml` and attaches it to **Releases** (`v1.0.0-android`) and **Actions Artifacts**.
