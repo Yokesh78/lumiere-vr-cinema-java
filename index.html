@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lumière VR Cinema</title>
+  <script type="module" crossorigin src="./assets/index-DzTqrfqu.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BOF7Ng4v.css">
+</head>
+<body>
+  <!-- Optical Liquid Glass SVG Filter (Refraction + Chromatic Dispersion) -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+    <defs>
+      <filter id="liquid-glass-refract" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+        <!-- Smooth optical lens wave -->
+        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" seed="7" result="noise" />
+        <feGaussianBlur in="noise" stdDeviation="6" result="smoothNoise" />
+        <!-- Chromatic aberration channel split -->
+        <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="14" xChannelSelector="R" yChannelSelector="G" result="dispR" />
+        <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="11" xChannelSelector="G" yChannelSelector="B" result="dispG" />
+        <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="8" xChannelSelector="B" yChannelSelector="R" result="dispB" />
+        <feColorMatrix in="dispR" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+        <feColorMatrix in="dispG" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green" />
+        <feColorMatrix in="dispB" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue" />
+        <feBlend in="red" in2="green" mode="screen" result="rg" />
+        <feBlend in="rg" in2="blue" mode="screen" />
+      </filter>
+    </defs>
+  </svg>
+  <div id="app">
+    <canvas id="cinema-canvas"></canvas>
+
+    <!-- Subtle top window drag bar (hidden in fullscreen/VR) -->
+    <header class="window-drag-bar" id="window-bar">
+      <div class="window-brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-title">Lumière</span>
+        <span class="brand-badge" id="resolution-badge">4K HDR</span>
+      </div>
+    </header>
+
+    <!-- Drop zone overlay -->
+    <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
+      <div class="glass-panel drop-card">
+        <p class="drop-title">Drop movie or music to play in VR Cinema</p>
+        <p class="drop-subtitle">Supports 4K MP4, MKV, WebM, MOV · FLAC, WAV, MP3, M4A, OGG</p>
+      </div>
+    </div>
+
+    <!-- Floating visionOS Spatial Control Dock -->
+    <div class="spatial-hud" id="spatial-hud">
+      <!-- Environment / Cinema Settings Popover -->
+      <div class="glass-panel popover-panel" id="env-popover" role="dialog" aria-label="Cinema Environment Settings" aria-hidden="true">
+        <div class="popover-header">
+          <span class="popover-title">Theatre &amp; Lighting</span>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="reflection-slider">Wall Reflections</label>
+            <span class="control-value" id="reflection-val">100%</span>
+          </div>
+          <div class="vision-slider-wrap">
+            <input type="range" id="reflection-slider" min="0" max="150" value="100" />
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="ambient-slider">House Lights</label>
+            <span class="control-value" id="ambient-val">12%</span>
+          </div>
+          <div class="vision-slider-wrap">
+            <input type="range" id="ambient-slider" min="0" max="100" value="12" />
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="curve-slider">Screen Curve</label>
+            <span class="control-value" id="curve-val">35%</span>
+          </div>
+          <div class="vision-slider-wrap">
+            <input type="range" id="curve-slider" min="0" max="100" value="35" />
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Environment</span>
+          <div class="env-grid" id="env-selector" role="radiogroup" aria-label="Cinema Environment">
+            <button type="button" class="env-btn active" data-env="imax" role="radio" aria-checked="true">IMAX Theatre</button>
+            <button type="button" class="env-btn" data-env="forest" role="radio" aria-checked="false">Forest Campfire</button>
+            <button type="button" class="env-btn" data-env="lounge" role="radio" aria-checked="false">VIP Lounge</button>
+            <button type="button" class="env-btn" data-env="neon" role="radio" aria-checked="false">Neon Wave</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="height-slider">Seat Height</label>
+            <span class="control-value" id="height-val">0.0 m</span>
+          </div>
+          <div class="vision-slider-wrap">
+            <input type="range" id="height-slider" min="-10" max="15" value="0" />
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Audio Engine</span>
+          <div class="env-grid" id="audio-mode-selector" role="radiogroup" aria-label="Audio Engine Mode">
+            <button type="button" class="env-btn active" data-audiomode="hrtf" role="radio" aria-checked="true">IMAX 12-Ch HRTF</button>
+            <button type="button" class="env-btn" data-audiomode="discrete" role="radio" aria-checked="false">7.1 / Atmos Clean</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span class="control-label">Choose Seat</span>
+            <span class="control-value" id="seat-label">Row D · Seat 6</span>
+          </div>
+          <div class="seat-map-wrap">
+            <div class="seat-screen-bar" aria-hidden="true">SCREEN</div>
+            <div class="seat-grid" id="seat-grid" role="grid" aria-label="Auditorium Seating Arrangement"></div>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Quick Row</span>
+          <div class="segmented-control" id="seat-selector" role="radiogroup" aria-label="Seat Row">
+            <div class="segmented-thumb" id="seat-thumb"></div>
+            <button type="button" class="seg-btn" data-seat="front" role="radio" aria-checked="false">Front</button>
+            <button type="button" class="seg-btn active" data-seat="sweet" role="radio" aria-checked="true">Sweet Spot</button>
+            <button type="button" class="seg-btn" data-seat="balcony" role="radio" aria-checked="false">Balcony</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Floating Control Pill -->
+      <div class="glass-panel control-dock" id="control-dock">
+        <div class="dock-top-row">
+          <div class="movie-meta">
+            <span class="movie-title" id="movie-title">Demo Reel — Orbital Dawn</span>
+            <span class="movie-specs" id="movie-specs">3840 × 2160 · Real-time Wall GI</span>
+          </div>
+          <div class="dock-actions">
+            <button type="button" class="vision-btn" id="btn-open" title="Open 4K Movie or Music (FLAC, WAV, MP3)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <span>Open Media</span>
+            </button>
+            <button type="button" class="vision-btn icon-only" id="btn-env" title="Theatre &amp; Reflection Settings" aria-expanded="false" aria-controls="env-popover">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            </button>
+            <button type="button" class="vision-btn vr-btn" id="btn-vr" title="Enter VR Headset">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4.5a1.5 1.5 0 0 1-1.34-.83l-.72-1.44a1.5 1.5 0 0 0-2.68 0l-.72 1.44A1.5 1.5 0 0 1 8.5 18H4a2 2 0 0 1-2-2V8z"/><circle cx="7.5" cy="11.5" r="1.5"/><circle cx="16.5" cy="11.5" r="1.5"/></svg>
+              <span id="vr-btn-label">Enter VR</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Spring-damped Scrubber -->
+        <div class="scrubber-row">
+          <span class="timecode" id="time-current">00:00</span>
+          <div class="scrubber-track" id="scrubber-track" role="slider" aria-label="Movie Timeline" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+            <div class="scrubber-fill" id="scrubber-fill"></div>
+            <div class="scrubber-knob" id="scrubber-knob"></div>
+          </div>
+          <span class="timecode" id="time-total">00:00</span>
+        </div>
+
+        <!-- Transport & Volume -->
+        <div class="transport-row">
+          <div class="transport-left">
+            <button type="button" class="vision-btn icon-only" id="btn-mute" title="Mute / Unmute">
+              <svg id="icon-vol" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </button>
+            <div class="volume-wrap">
+              <input type="range" id="volume-slider" min="0" max="100" value="85" aria-label="Volume" />
+            </div>
+          </div>
+
+          <div class="transport-center">
+            <button type="button" class="vision-btn icon-only" id="btn-back10" title="Back 10 seconds">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><text x="9" y="15" font-size="6.5" fill="currentColor" stroke="none" font-family="system-ui" font-weight="600">10</text></svg>
+            </button>
+            <button type="button" class="vision-btn play-btn" id="btn-play" title="Play / Pause">
+              <svg id="icon-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <svg id="icon-pause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            </button>
+            <button type="button" class="vision-btn icon-only" id="btn-fwd10" title="Forward 10 seconds">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><text x="8.5" y="15" font-size="6.5" fill="currentColor" stroke="none" font-family="system-ui" font-weight="600">10</text></svg>
+            </button>
+          </div>
+
+          <div class="transport-right">
+            <button type="button" class="vision-btn icon-only" id="btn-recenter" title="Recenter View (R)">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+            </button>
+            <button type="button" class="vision-btn icon-only" id="btn-fullscreen" title="Fullscreen (F)">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
